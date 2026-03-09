@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Insta Ride - Real Time Connectivity</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        :root { --primary: #2ecc71; --dark: #2c3e50; --light: #ecf0f1; }
+        body { font-family: 'Poppins', sans-serif; margin: 0; padding: 0; background: var(--light); overflow: hidden; }
+        
+        /* Header Section */
+        .header { background: var(--dark); color: white; padding: 15px; text-align: center; font-weight: bold; font-size: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        
+        /* Map Area */
+        #map { height: 65vh; width: 100%; position: relative; z-index: 1; }
+
+        /* Booking/Discovery Panel */
+        .app-panel { 
+            position: fixed; bottom: 0; width: 100%; background: white; 
+            border-radius: 25px 25px 0 0; box-shadow: 0 -5px 15px rgba(0,0,0,0.1); 
+            z-index: 1000; padding: 20px; box-sizing: border-box; transition: 0.3s;
+        }
+
+        .search-box { position: relative; margin-bottom: 15px; }
+        input { 
+            width: 100%; padding: 12px 15px; border: 1px solid #ddd; 
+            border-radius: 12px; font-size: 16px; box-sizing: border-box;
+            background: #f9f9f9;
+        }
+
+        .action-btns { display: flex; gap: 10px; }
+        .btn { 
+            flex: 1; padding: 15px; border: none; border-radius: 12px; 
+            font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 14px;
+        }
+        .btn-ride { background: var(--primary); color: white; }
+        .btn-shop { background: var(--dark); color: white; }
+        .btn:active { transform: scale(0.95); }
+
+        /* Status Indicator */
+        .live-status { 
+            position: absolute; top: 80px; left: 10px; z-index: 999; 
+            background: white; padding: 5px 12px; border-radius: 20px; 
+            font-size: 12px; border: 1px solid var(--primary); color: var(--dark);
+        }
+
+        /* Subscription Alert Style */
+        .subscription-badge { color: #f39c12; font-size: 11px; text-align: center; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">INSTA RIDE</div>
+    
+    <div class="live-status" id="tracking-status">GPS खोजा जा रहा है...</div>
+
+    <div id="map"></div>
+
+    <div class="app-panel">
+        <div class="search-box">
+            <input type="text" id="destination" placeholder="कहाँ जाना है या कौन सी दुकान?">
+        </div>
+
+        <div class="action-btns">
+            <button class="btn btn-ride" onclick="requestRide()">Ride ढूँढें</button>
+            <button class="btn btn-shop" onclick="findNearbyShops()">आस-पास की दुकानें</button>
+        </div>
+
+        <div class="subscription-badge">
+            Driver? <a href="#" style="color:var(--primary)">सब्सक्रिप्शन एक्टिवेट करें</a>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        // मैप सेटअप (डिफ़ॉल्ट लोकेशन गंगटोक रखी है)
+        var map = L.map('map', { zoomControl: false }).setView([27.3314, 88.6138], 15);
+        var userMarker, shopMarkers = [];
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: 'Insta Ride Maps'
+        }).addTo(map);
+
+        // 1. रियल-टाइम यूजर ट्रैकिंग (GPS)
+        if (navigator.geolocation) {
+            navigator.geolocation.watchPosition(updateLocation, handleError, {
+                enableHighAccuracy: true
+            });
+        }
+
+        function updateLocation(position) {
+            var lat = position.coords.latitude;
+            var lng = position.coords.longitude;
+
+            if (!userMarker) {
+                userMarker = L.marker([lat, lng]).addTo(map).bindPopup("आप यहाँ हैं").openPopup();
+                map.setView([lat, lng], 16);
+            } else {
+                userMarker.setLatLng([lat, lng]);
+            }
+            document.getElementById('tracking-status').innerText = "● लाइव ट्रैकिंग चालू";
+        }
+
+        function handleError() {
+            document.getElementById('tracking-status').innerText = "GPS सिग्नल कमजोर है";
+        }
+
+        // 2. दुकान ढूँढने का फीचर (Mock Logic for App Prototype)
+        function findNearbyShops() {
+            var query = document.getElementById('destination').value || "दुकानें";
+            alert("मैप पर आपके आस-पास के " + query + " के पॉइंट दिखाए जा रहे हैं।");
+            
+            // डमी डेटा: असल ऐप में यहाँ API कॉल होगी
+            var dummyShops = [
+                { name: "Local Grocery", lat: 27.333, lng: 88.614 },
+                { name: "Pharmacy", lat: 27.330, lng: 88.612 }
+            ];
+
+            dummyShops.forEach(shop => {
+                var m = L.marker([shop.lat, shop.lng]).addTo(map).bindPopup(shop.name);
+                shopMarkers.push(m);
+            });
+        }
+
+        // 3. राइड रिक्वेस्ट लॉजिक
+        function requestRide() {
+            var dest = document.getElementById('destination').value;
+            if(!dest) {
+                alert("कृपया मंजिल (Destination) डालें");
+                return;
+            }
+            alert("आपकी लोकेशन से " + dest + " के लिए ड्राइवर ढूँढे जा रहे हैं...");
+        }
+
+    </script>
+</body>
+</html>
